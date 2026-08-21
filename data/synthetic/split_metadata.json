@@ -1,0 +1,49 @@
+{
+  "split_strategy": "chronological_with_scenario_holdout",
+  "train_frac": 0.7,
+  "val_frac": 0.15,
+  "warm_up_rows_excluded_per_scenario": 24,
+  "total_rows": 3600,
+  "train_rows": 1948,
+  "val_rows": 417,
+  "test_rows": 1139,
+  "holdout_rows_in_test": 720,
+  "train_timestamp_range": {
+    "min": "2026-01-02 00:00:00+00:00",
+    "max": "2026-01-22 06:00:00+00:00"
+  },
+  "val_timestamp_range": {
+    "min": "2026-01-22 07:00:00+00:00",
+    "max": "2026-01-26 15:00:00+00:00"
+  },
+  "test_timestamp_range": {
+    "min": "2026-01-01 00:00:00+00:00",
+    "max": "2026-01-30 23:00:00+00:00"
+  },
+  "leakage_check": {
+    "passed": true,
+    "violations": [],
+    "train_non_holdout": 1948,
+    "val_non_holdout": 417,
+    "test_non_holdout": 419
+  },
+  "scenarios_in_train": [
+    "SCN-001",
+    "SCN-002",
+    "SCN-003",
+    "SCN-004"
+  ],
+  "scenarios_in_val": [
+    "SCN-001",
+    "SCN-002",
+    "SCN-003",
+    "SCN-004"
+  ],
+  "scenarios_in_test": [
+    "SCN-001",
+    "SCN-002",
+    "SCN-003",
+    "SCN-004",
+    "SCN-005"
+  ]
+}
