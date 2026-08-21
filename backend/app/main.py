@@ -3,7 +3,7 @@ AquaSence AI — FastAPI application entry point.
 
 This module creates the FastAPI app instance and registers:
   - the /health endpoint (required by Backend Schema §8.1)
-  - future routers (domain endpoints registered in later tasks)
+  - dashboard, simulation, model, and WebSocket routers (T8-02 through T8-05)
 
 Domain logic, database models and WebSocket handlers are NOT
 implemented here. They belong in their respective modules.
@@ -21,6 +21,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.db.bootstrap import bootstrap
 
 logger = logging.getLogger(__name__)
 
@@ -30,12 +31,11 @@ async def lifespan(application: FastAPI):  # noqa: ARG001
     """
     Application lifespan handler.
 
-    Startup: log configuration summary.
+    Startup: bootstrap database, log configuration summary.
     Shutdown: log graceful stop.
-
-    Database initialization, model loading, and simulation startup
-    are implemented in later tasks (T0-03, T8-01).
     """
+    # T8-01: create all tables and seed approved scenario + zone data
+    bootstrap()
     logger.info(
         "AquaSence AI starting — env=%s debug=%s",
         settings.app_env,
@@ -72,9 +72,21 @@ app.add_middleware(
 
 
 # ---------------------------------------------------------------------------
-# Health endpoint — Backend Schema §8.1
-# Minimal stub: later tasks wire in real DB / model / forecast status.
+# Register routers — T8-02 through T8-05
 # ---------------------------------------------------------------------------
+
+from app.api.routes import dashboard, simulation, model, websocket  # noqa: E402
+
+app.include_router(dashboard.router)
+app.include_router(simulation.router)
+app.include_router(model.router)
+app.include_router(websocket.router)
+
+
+# ---------------------------------------------------------------------------
+# Health endpoint — Backend Schema §8.1
+# ---------------------------------------------------------------------------
+
 
 @app.get(
     "/api/v1/health",
@@ -88,16 +100,22 @@ async def health() -> dict[str, Any]:
 
     Backend Schema §8.1 specifies the full response shape including
     database status, model availability, and forecast freshness.
-    Those fields are wired in T8-01 and T8-04.
     """
+    from app.services.simulation_service import simulation_service
+    from pathlib import Path
+    model_artifact = Path(__file__).parent.parent.parent / "data" / "xgb_residual_model.pkl"
+
     return {
         "status": "ok",
         "app_name": settings.app_name,
         "app_env": settings.app_env,
         "version": "0.1.0",
         "prototype_mode": "simulation_v1",
-        # Placeholder fields — filled in by later tasks
-        "database": "not_initialized",
-        "model": {"available": False, "version": None},
+        "database": "initialized",
+        "simulation": simulation_service.get_status(),
+        "model": {
+            "available": model_artifact.exists(),
+            "version": None,
+        },
         "forecast": {"available": False, "issued_at": None},
     }
