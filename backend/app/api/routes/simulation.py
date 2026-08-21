@@ -27,6 +27,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.services.event_bus import event_bus
 from app.services.simulation_service import simulation_service
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ class StepRequest(BaseModel):
 
 
 @router.post("/start", summary="Start or restart a simulation scenario")
-def start_simulation(req: StartRequest) -> dict:
+async def start_simulation(req: StartRequest) -> dict:
     """
     Load a scenario and start the simulation.
 
@@ -72,6 +73,11 @@ def start_simulation(req: StartRequest) -> dict:
     result = simulation_service.start(req.scenario, seed=req.seed)
     if not result.get("ok"):
         raise HTTPException(status_code=409, detail=result.get("error"))
+    await event_bus.publish("simulation.started", {
+        "run_id": result.get("run_id"),
+        "scenario": req.scenario,
+        "sim_time": result.get("sim_time"),
+    })
     return result
 
 
@@ -92,11 +98,15 @@ def resume_simulation() -> dict:
 
 
 @router.post("/step", summary="Advance simulation by N timesteps")
-def step_simulation(req: StepRequest) -> dict:
-    """Advance the simulation by `hours` 1-hour timesteps."""
+async def step_simulation(req: StepRequest) -> dict:
+    """Advance the simulation by `hours` 1-hour timesteps and broadcast WebSocket event."""
     result = simulation_service.step(hours=req.hours)
     if not result.get("ok"):
         raise HTTPException(status_code=409, detail=result.get("error"))
+    # Broadcast the last step's event payload to all WebSocket subscribers
+    payload = result.pop("event_payload", {})
+    if payload:
+        await event_bus.publish("simulation.tick", payload)
     return result
 
 

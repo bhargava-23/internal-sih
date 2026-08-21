@@ -76,7 +76,7 @@ def get_summary() -> dict[str, Any]:
             "depletion_mm": round(layer1.depletion_mm, 2) if layer1 else None,
             "raw_mm": round(layer1.raw_mm, 2) if layer1 else None,
             "et0_mm_day": round(layer1.et0_mm_day, 3) if layer1 else None,
-            "kc": round(layer1.kc, 3) if layer1 else None,
+            "kc": round(layer1.Kc, 3) if layer1 else None,
             "etc_mm_day": round(layer1.etc_mm_day, 3) if layer1 else None,
         },
     }
