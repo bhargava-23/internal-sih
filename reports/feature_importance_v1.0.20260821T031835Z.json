@@ -1,0 +1,420 @@
+{
+  "model_version": "v1.0.20260821T031835Z",
+  "dataset_hash": "3e86e633dde8ba3e3c3565719bb5c5fe2058950a0528efb9df1293847afbf6b8",
+  "total_features": 48,
+  "features_with_nonzero_gain": 38,
+  "importance_method_primary": "gain",
+  "importance_note": "gain = average information gain per split. Higher gain = more informative split. Features with zero gain were never selected for a split.",
+  "feature_importance": [
+    {
+      "feature": "depletion_mm",
+      "weight": 61,
+      "gain": 0.009318840689957142,
+      "cover": 1296.0655517578125,
+      "rank_by_gain": 1
+    },
+    {
+      "feature": "physics_theta_24h",
+      "weight": 21,
+      "gain": 0.0031876135617494583,
+      "cover": 803.6190185546875,
+      "rank_by_gain": 2
+    },
+    {
+      "feature": "theta_rz",
+      "weight": 14,
+      "gain": 0.0024007968604564667,
+      "cover": 717.0714111328125,
+      "rank_by_gain": 3
+    },
+    {
+      "feature": "sm_lag_1h",
+      "weight": 3,
+      "gain": 0.002118123462423682,
+      "cover": 623.3333129882812,
+      "rank_by_gain": 4
+    },
+    {
+      "feature": "taw_mm",
+      "weight": 7,
+      "gain": 0.002037032740190625,
+      "cover": 883.5714111328125,
+      "rank_by_gain": 5
+    },
+    {
+      "feature": "rain_sum_24h",
+      "weight": 32,
+      "gain": 0.0008640135056339204,
+      "cover": 562.28125,
+      "rank_by_gain": 6
+    },
+    {
+      "feature": "kc",
+      "weight": 76,
+      "gain": 0.0004448053950909525,
+      "cover": 1114.51318359375,
+      "rank_by_gain": 7
+    },
+    {
+      "feature": "etc_mm",
+      "weight": 37,
+      "gain": 0.0004334400873631239,
+      "cover": 955.8648681640625,
+      "rank_by_gain": 8
+    },
+    {
+      "feature": "sm_lag_24h",
+      "weight": 2,
+      "gain": 0.00034205970587208867,
+      "cover": 805.0,
+      "rank_by_gain": 9
+    },
+    {
+      "feature": "rain_mm",
+      "weight": 7,
+      "gain": 0.0002837178763002157,
+      "cover": 695.5714111328125,
+      "rank_by_gain": 10
+    },
+    {
+      "feature": "sm_mean_3h",
+      "weight": 7,
+      "gain": 0.00014641301822848618,
+      "cover": 662.1428833007812,
+      "rank_by_gain": 11
+    },
+    {
+      "feature": "sm_mean_6h",
+      "weight": 9,
+      "gain": 0.0001075723412213847,
+      "cover": 777.0,
+      "rank_by_gain": 12
+    },
+    {
+      "feature": "hours_since_calibration",
+      "weight": 98,
+      "gain": 6.172355642775074e-05,
+      "cover": 633.8775634765625,
+      "rank_by_gain": 13
+    },
+    {
+      "feature": "rad_mj_m2",
+      "weight": 20,
+      "gain": 5.888903979212046e-05,
+      "cover": 646.5999755859375,
+      "rank_by_gain": 14
+    },
+    {
+      "feature": "sm_lag_6h",
+      "weight": 4,
+      "gain": 4.1023537050932646e-05,
+      "cover": 630.0,
+      "rank_by_gain": 15
+    },
+    {
+      "feature": "forecast_rain_6_12h",
+      "weight": 39,
+      "gain": 3.23715757986065e-05,
+      "cover": 571.8204956054688,
+      "rank_by_gain": 16
+    },
+    {
+      "feature": "forecast_radiation_24h",
+      "weight": 18,
+      "gain": 3.1369661883218214e-05,
+      "cover": 582.0555419921875,
+      "rank_by_gain": 17
+    },
+    {
+      "feature": "forecast_temp_mean_24h",
+      "weight": 33,
+      "gain": 3.0237200917326845e-05,
+      "cover": 664.757568359375,
+      "rank_by_gain": 18
+    },
+    {
+      "feature": "time_since_irrigation_h",
+      "weight": 97,
+      "gain": 2.9798055038554594e-05,
+      "cover": 680.7525634765625,
+      "rank_by_gain": 19
+    },
+    {
+      "feature": "rain_sum_72h",
+      "weight": 23,
+      "gain": 2.793805288092699e-05,
+      "cover": 467.1739196777344,
+      "rank_by_gain": 20
+    },
+    {
+      "feature": "et0_mm",
+      "weight": 51,
+      "gain": 2.5550447389832698e-05,
+      "cover": 741.7647094726562,
+      "rank_by_gain": 21
+    },
+    {
+      "feature": "rain_sum_6h",
+      "weight": 78,
+      "gain": 2.4773200493655168e-05,
+      "cover": 883.8846435546875,
+      "rank_by_gain": 22
+    },
+    {
+      "feature": "forecast_rh_mean_24h",
+      "weight": 36,
+      "gain": 2.1552086764131673e-05,
+      "cover": 415.75,
+      "rank_by_gain": 23
+    },
+    {
+      "feature": "raw_mm",
+      "weight": 29,
+      "gain": 2.1495259716175497e-05,
+      "cover": 557.7930908203125,
+      "rank_by_gain": 24
+    },
+    {
+      "feature": "day_of_year",
+      "weight": 14,
+      "gain": 2.1060926883365028e-05,
+      "cover": 791.2142944335938,
+      "rank_by_gain": 25
+    },
+    {
+      "feature": "rh_pct",
+      "weight": 27,
+      "gain": 2.069916808977723e-05,
+      "cover": 559.74072265625,
+      "rank_by_gain": 26
+    },
+    {
+      "feature": "temp_c",
+      "weight": 24,
+      "gain": 1.935790351126343e-05,
+      "cover": 434.375,
+      "rank_by_gain": 27
+    },
+    {
+      "feature": "sm_lag_3h",
+      "weight": 2,
+      "gain": 1.5050523870741017e-05,
+      "cover": 523.0,
+      "rank_by_gain": 28
+    },
+    {
+      "feature": "sm_delta_24h",
+      "weight": 21,
+      "gain": 1.31380875245668e-05,
+      "cover": 489.0952453613281,
+      "rank_by_gain": 29
+    },
+    {
+      "feature": "sm_lag_12h",
+      "weight": 1,
+      "gain": 1.1945609003305435e-05,
+      "cover": 372.0,
+      "rank_by_gain": 30
+    },
+    {
+      "feature": "sm_std_24h",
+      "weight": 10,
+      "gain": 1.1816202459158376e-05,
+      "cover": 454.0,
+      "rank_by_gain": 31
+    },
+    {
+      "feature": "forecast_wind_mean_24h",
+      "weight": 46,
+      "gain": 1.1387527592887636e-05,
+      "cover": 448.478271484375,
+      "rank_by_gain": 32
+    },
+    {
+      "feature": "sm_delta_6h",
+      "weight": 8,
+      "gain": 1.0485167877050117e-05,
+      "cover": 537.125,
+      "rank_by_gain": 33
+    },
+    {
+      "feature": "sm_mean_24h",
+      "weight": 9,
+      "gain": 1.028693441185169e-05,
+      "cover": 623.111083984375,
+      "rank_by_gain": 34
+    },
+    {
+      "feature": "forecast_rain_0_6h",
+      "weight": 42,
+      "gain": 9.12200630409643e-06,
+      "cover": 447.5714416503906,
+      "rank_by_gain": 35
+    },
+    {
+      "feature": "wind_ms",
+      "weight": 32,
+      "gain": 7.189309599198168e-06,
+      "cover": 258.65625,
+      "rank_by_gain": 36
+    },
+    {
+      "feature": "forecast_rain_12_24h",
+      "weight": 11,
+      "gain": 5.7948404901253525e-06,
+      "cover": 413.7272644042969,
+      "rank_by_gain": 37
+    },
+    {
+      "feature": "hour_of_day",
+      "weight": 27,
+      "gain": 5.062657692178618e-06,
+      "cover": 664.4444580078125,
+      "rank_by_gain": 38
+    },
+    {
+      "feature": "theta_FC",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 39
+    },
+    {
+      "feature": "theta_WP",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 40
+    },
+    {
+      "feature": "root_depth_m",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 41
+    },
+    {
+      "feature": "irrigation_sum_6h",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 42
+    },
+    {
+      "feature": "irrigation_sum_24h",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 43
+    },
+    {
+      "feature": "irrigation_sum_72h",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 44
+    },
+    {
+      "feature": "forecast_et0_24h",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 45
+    },
+    {
+      "feature": "crop_id",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 46
+    },
+    {
+      "feature": "growth_stage",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 47
+    },
+    {
+      "feature": "soil_class",
+      "weight": 0,
+      "gain": 0.0,
+      "cover": 0.0,
+      "rank_by_gain": 48
+    }
+  ],
+  "top_10_by_gain": [
+    {
+      "feature": "depletion_mm",
+      "weight": 61,
+      "gain": 0.009318840689957142,
+      "cover": 1296.0655517578125,
+      "rank_by_gain": 1
+    },
+    {
+      "feature": "physics_theta_24h",
+      "weight": 21,
+      "gain": 0.0031876135617494583,
+      "cover": 803.6190185546875,
+      "rank_by_gain": 2
+    },
+    {
+      "feature": "theta_rz",
+      "weight": 14,
+      "gain": 0.0024007968604564667,
+      "cover": 717.0714111328125,
+      "rank_by_gain": 3
+    },
+    {
+      "feature": "sm_lag_1h",
+      "weight": 3,
+      "gain": 0.002118123462423682,
+      "cover": 623.3333129882812,
+      "rank_by_gain": 4
+    },
+    {
+      "feature": "taw_mm",
+      "weight": 7,
+      "gain": 0.002037032740190625,
+      "cover": 883.5714111328125,
+      "rank_by_gain": 5
+    },
+    {
+      "feature": "rain_sum_24h",
+      "weight": 32,
+      "gain": 0.0008640135056339204,
+      "cover": 562.28125,
+      "rank_by_gain": 6
+    },
+    {
+      "feature": "kc",
+      "weight": 76,
+      "gain": 0.0004448053950909525,
+      "cover": 1114.51318359375,
+      "rank_by_gain": 7
+    },
+    {
+      "feature": "etc_mm",
+      "weight": 37,
+      "gain": 0.0004334400873631239,
+      "cover": 955.8648681640625,
+      "rank_by_gain": 8
+    },
+    {
+      "feature": "sm_lag_24h",
+      "weight": 2,
+      "gain": 0.00034205970587208867,
+      "cover": 805.0,
+      "rank_by_gain": 9
+    },
+    {
+      "feature": "rain_mm",
+      "weight": 7,
+      "gain": 0.0002837178763002157,
+      "cover": 695.5714111328125,
+      "rank_by_gain": 10
+    }
+  ],
+  "data_source_label": "synthetic",
+  "validation_claim": "Simulation Validation \u2014 importance computed on synthetic training data. Real-field importance may differ."
+}

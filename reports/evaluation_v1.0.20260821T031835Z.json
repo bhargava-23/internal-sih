@@ -1,0 +1,89 @@
+{
+  "model_version": "v1.0.20260821T031835Z",
+  "dataset_hash": "3e86e633dde8ba3e3c3565719bb5c5fe2058950a0528efb9df1293847afbf6b8",
+  "test_rows": 1139,
+  "holdout_rows": 720,
+  "best_method": "Physics+XGBoost",
+  "results": {
+    "persistence": {
+      "method": "Persistence",
+      "mae": 0.011514912404384577,
+      "rmse": 0.013005310453554379,
+      "r2": 0.9702661315636769,
+      "bias": -0.008153389157535931,
+      "nse": 0.9702661315636769,
+      "irrigation_metrics": {
+        "threshold_mae": 0.012966323961097639,
+        "threshold_rows": 881,
+        "post_rain_mae": 0.0,
+        "post_rain_rows": 99,
+        "high_et_mae": 0.011514912404384577,
+        "high_et_rows": 1139,
+        "pct_error_gt_5mm": 0.8779631255487269
+      }
+    },
+    "physics_only": {
+      "method": "Physics-only",
+      "mae": 0.010925914090945298,
+      "rmse": 0.012543075804273218,
+      "r2": 0.9723421726227277,
+      "bias": -0.010918138221291179,
+      "nse": 0.9723421726227277,
+      "irrigation_metrics": {
+        "threshold_mae": 0.013037530732732536,
+        "threshold_rows": 881,
+        "post_rain_mae": 0.0,
+        "post_rain_rows": 99,
+        "high_et_mae": 0.010925914090945298,
+        "high_et_rows": 1139,
+        "pct_error_gt_5mm": 0.8577699736611062
+      }
+    },
+    "physics_xgb_corrected": {
+      "method": "Physics+XGBoost",
+      "mae": 0.004282905571940442,
+      "rmse": 0.0050806947492378135,
+      "r2": 0.9954620869110227,
+      "bias": 0.0027229046509325183,
+      "nse": 0.9954620869110227,
+      "irrigation_metrics": {
+        "threshold_mae": 0.00451386069865387,
+        "threshold_rows": 881,
+        "post_rain_mae": 0.0009288401072468571,
+        "post_rain_rows": 99,
+        "high_et_mae": 0.004282905571940442,
+        "high_et_rows": 1139,
+        "pct_error_gt_5mm": 0.38191395961369623
+      }
+    },
+    "residual_prediction": {
+      "method": "Residual (XGB)",
+      "mae": 0.004282905571940442,
+      "rmse": 0.0050806947492378135,
+      "r2": 0.3228902909338106,
+      "bias": 0.002722904650932519,
+      "nse": 0.3228902909338106
+    }
+  },
+  "holdout_only": {
+    "corrected_mae": 0.005377690254408913,
+    "physics_mae": 0.009575424479049934
+  },
+  "residual_prediction_distribution": {
+    "mean": 0.01364104263484478,
+    "std": 0.004964535590261221,
+    "min": 0.0008537279791198671,
+    "max": 0.018952591344714165,
+    "p5": 0.0009139472967945039,
+    "p25": 0.011679721996188164,
+    "p50": 0.01568036526441574,
+    "p75": 0.01659928262233734,
+    "p95": 0.018551815301179886
+  },
+  "corrected_forecast_range": {
+    "min": 0.08843445397913456,
+    "max": 0.381351083163172
+  },
+  "data_source_label": "synthetic",
+  "validation_claim": "Simulation Validation \u2014 all results from synthetic data only. Metrics do NOT represent real-world field accuracy."
+}
