@@ -45,7 +45,6 @@ Source of truth:
 from __future__ import annotations
 
 import logging
-import pickle
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -81,10 +80,18 @@ _ZONE_CONFIG = ZoneConfig(
     flow_rate_l_min=20.0,
 )
 
-# Path to the trained XGBoost model artifact (from T6-01)
-_DATA_DIR = Path(__file__).parent.parent.parent / "data"
-_MODEL_PATH = _DATA_DIR / "xgb_residual_model.pkl"
-_METADATA_PATH = _DATA_DIR / "model_metadata.json"
+# ---------------------------------------------------------------------------
+# T6 model artifact paths
+# The canonical model directory is <repo_root>/models/.
+# `latest_model.txt` contains the filename of the current best model.
+# `latest_metadata.json` carries feature_columns, model_version, metrics.
+# The service never copies artifacts; it reads from models/ at step time.
+# ---------------------------------------------------------------------------
+
+_REPO_ROOT = Path(__file__).parent.parent.parent.parent  # backend/ → repo root
+_MODELS_DIR = _REPO_ROOT / "models"
+_LATEST_MODEL_PTR = _MODELS_DIR / "latest_model.txt"    # contains filename
+_LATEST_METADATA = _MODELS_DIR / "latest_metadata.json"
 
 
 class SimulationStatus:
@@ -161,8 +168,15 @@ def _try_xgb_prediction(
     phys_result,
 ) -> dict:
     """
-    Attempt to load the trained XGBoost model and produce a corrected 24h
+    Load the T6 XGBoost Booster from models/ and produce a corrected 24h
     moisture forecast.
+
+    Model format: XGBoost .ubj (binary JSON) — loaded with xgb.Booster().
+    Artifact location: <repo_root>/models/  (never backend/data/).
+    Feature contract: 48 columns listed in latest_metadata.json under
+      'feature_columns' (NOT 'feature_names').
+    Inference: xgb.DMatrix with named pandas DataFrame — required by the
+      Booster because feature names are embedded in the .ubj artifact.
 
     On any failure (model missing, feature mismatch, inference error):
       - Returns the physics-only result tagged 'degraded'.
@@ -178,77 +192,74 @@ def _try_xgb_prediction(
     """
     physics_theta_24h = phys_result.theta_phys_24h
 
-    if not _MODEL_PATH.exists():
-        logger.debug(
-            "XGBoost model not found at %s — using physics-only forecast (degraded).",
-            _MODEL_PATH,
-        )
+    def _degraded(reason: str, model_version: str | None = None) -> dict:
+        logger.debug("XGBoost degraded: %s", reason)
         return {
             "physics_theta_24h": physics_theta_24h,
             "residual_correction": 0.0,
             "final_theta_24h": physics_theta_24h,
-            "model_version": None,
+            "model_version": model_version,
             "quality": "degraded",
         }
 
+    # 1. Check artifact pointer exists
+    if not _LATEST_MODEL_PTR.exists():
+        return _degraded(f"Model pointer not found: {_LATEST_MODEL_PTR}")
+
+    model_filename = _LATEST_MODEL_PTR.read_text(encoding="utf-8").strip()
+    model_path = _MODELS_DIR / model_filename
+
+    if not model_path.exists():
+        return _degraded(f"Model file not found: {model_path}")
+
+    # 2. Load metadata
+    if not _LATEST_METADATA.exists():
+        return _degraded(f"Metadata not found: {_LATEST_METADATA}")
+
     try:
         import json
-        import numpy as np
+        import pandas as pd
+        import xgboost as xgb
 
-        # Load model
-        with _MODEL_PATH.open("rb") as fh:
-            model = pickle.load(fh)  # noqa: S301 — internal artifact, not user input
-
-        # Load feature list from metadata
-        meta: dict = {}
-        if _METADATA_PATH.exists():
-            meta = json.loads(_METADATA_PATH.read_text(encoding="utf-8"))
-        feature_names: list[str] = meta.get("feature_names", [])
+        meta: dict = json.loads(_LATEST_METADATA.read_text(encoding="utf-8"))
         model_version: str | None = meta.get("model_version")
+        # Canonical key in T6 metadata is 'feature_columns'
+        feature_columns: list[str] = meta.get("feature_columns", [])
 
-        if not feature_names:
-            logger.warning(
-                "XGBoost metadata missing feature_names — using physics-only forecast."
-            )
-            return {
-                "physics_theta_24h": physics_theta_24h,
-                "residual_correction": 0.0,
-                "final_theta_24h": physics_theta_24h,
-                "model_version": model_version,
-                "quality": "degraded",
-            }
+        if not feature_columns:
+            return _degraded("Metadata missing 'feature_columns'", model_version)
 
-        # Build feature vector from available signals
-        # Maps canonical feature names → values from current pipeline outputs.
-        # Any unknown feature defaults to 0.0 with a warning.
+        # 3. Load the Booster (.ubj format)
+        bst = xgb.Booster()
+        bst.load_model(str(model_path))
+
+        # 4. Build feature row — must use named DataFrame (Booster validates feature names)
         feature_map = _build_feature_map(state, layer1_result, phys_result)
 
-        missing = [f for f in feature_names if f not in feature_map]
+        # Log any missing features (default to 0.0; lag/rolling features are
+        # unavailable for a single-step inference — this is expected and documented)
+        missing = [f for f in feature_columns if f not in feature_map]
         if missing:
-            logger.warning(
-                "XGBoost feature vector missing %d feature(s): %s — defaulting to 0.0",
-                len(missing),
-                missing[:5],
+            logger.debug(
+                "XGBoost: %d feature(s) defaulting to 0.0 (lag/rolling not available "
+                "from single-step inference): %s",
+                len(missing), missing,
             )
 
-        row = np.array(
-            [feature_map.get(f, 0.0) for f in feature_names],
-            dtype=np.float64,
-        ).reshape(1, -1)
+        row_dict = {f: feature_map.get(f, 0.0) for f in feature_columns}
+        df = pd.DataFrame([row_dict], columns=feature_columns)
+        dm = xgb.DMatrix(df, enable_categorical=False)
 
-        residual = float(model.predict(row)[0])
+        residual = float(bst.predict(dm)[0])
 
-        # Final forecast = physics + residual correction (§06_LAYER2_SPEC §4)
+        # 5. Final forecast = physics + residual, clamped to [WP, FC]
         final_theta = float(
             max(state.theta_WP, min(state.theta_FC, physics_theta_24h + residual))
         )
 
         logger.info(
             "XGBoost prediction: physics=%.4f residual=%+.5f final=%.4f version=%s",
-            physics_theta_24h,
-            residual,
-            final_theta,
-            model_version,
+            physics_theta_24h, residual, final_theta, model_version,
         )
         return {
             "physics_theta_24h": physics_theta_24h,
@@ -261,69 +272,94 @@ def _try_xgb_prediction(
     except Exception as exc:  # noqa: BLE001
         logger.warning(
             "XGBoost prediction failed (%s: %s) — falling back to physics-only.",
-            type(exc).__name__,
-            exc,
+            type(exc).__name__, exc,
         )
-        return {
-            "physics_theta_24h": physics_theta_24h,
-            "residual_correction": 0.0,
-            "final_theta_24h": physics_theta_24h,
-            "model_version": None,
-            "quality": "degraded",
-        }
+        return _degraded(str(exc))
 
 
 def _build_feature_map(state: SimulationState, layer1_result, phys_result) -> dict:
     """
-    Build a flat {feature_name: value} dict from the current pipeline outputs.
+    Build {feature_name: value} mapping from current pipeline outputs.
 
-    This mirrors the feature engineering used in T5-02 (scripts/generate_synthetic_truth.py).
-    Features use the same canonical names as stored in model_metadata.json.
+    Uses the CANONICAL feature names from the T6 model artifact
+    (models/latest_metadata.json → 'feature_columns').
 
-    Only the features derivable from a single step (no rolling history) are
-    populated here; lag/rolling features default to 0.0 — acceptable for
-    a running simulation that has not yet built history depth.
+    Lag/rolling features (sm_lag_*, sm_delta_*, sm_mean_*, rain_sum_*,
+    irrigation_sum_*, time_since_irrigation_h, hours_since_calibration)
+    default to 0.0 for single-step live inference — the simulation does not
+    accumulate a rolling window history at this stage. This is expected and
+    documented in the degraded-inference notes.
+
+    Categorical features (crop_id, growth_stage, soil_class) are integer-
+    encoded using the same mapping as T5-02:
+      crop_id:      tomato=0
+      growth_stage: mid=0  (all V1 scenarios)
+      soil_class:   loam=0
     """
-    l1 = layer1_result  # Layer1Result
-    ph = phys_result   # PhysicsForecastResult
+    l1 = layer1_result
+    ph = phys_result
+
+    # Forecast aggregates from the 24h scenario forecast
+    # forecast_rain_0_6h, 6_12h, 12_24h split from daily total evenly
+    rain_per_6h = max(0.0, state.forecast_rainfall_next_24h_mm / 4.0)
 
     return {
-        # Current agronomic state (Layer 1 outputs)
-        "theta_current": state.theta_current,
-        "depletion_mm": l1.depletion_mm,
-        "raw_mm": l1.raw_mm,
-        "taw_mm": l1.taw_mm,
-        "et0_mm_day": l1.et0_mm_day,
-        "etc_mm_day": l1.etc_mm_day,
-        "kc": l1.Kc,
-        "depletion_fraction": (
-            l1.depletion_mm / l1.taw_mm if l1.taw_mm > 0 else 0.0
-        ),
-        # Environmental (sensor readings)
-        "temperature_c": state.temperature_c,
-        "relative_humidity_pct": state.relative_humidity_pct,
-        "wind_m_s": state.wind_m_s,
-        "radiation_mj_m2_day": state.radiation_mj_m2_day,
-        "rainfall_mm": state.rainfall_mm,
-        # Soil/zone config (static for V1)
-        "theta_fc": state.theta_FC,
-        "theta_wp": state.theta_WP,
-        "root_zone_depth_m": state.root_zone_depth_m,
-        # Physics forecast outputs (T4-01)
-        "physics_theta_24h": ph.theta_phys_24h,
-        "physics_quality_full": 1.0 if ph.quality.value == "full" else 0.0,
-        # Forecast weather
-        "forecast_temperature_mean_c": state.forecast_temperature_mean_c,
-        "forecast_humidity_mean_pct": state.forecast_humidity_mean_pct,
-        "forecast_wind_mean_m_s": state.forecast_wind_mean_m_s,
-        "forecast_rainfall_next_24h_mm": state.forecast_rainfall_next_24h_mm,
-        # Hydraulic
-        "valve_open": 1.0 if state.valve_state.value == "OPEN" else 0.0,
-        "actual_flow_l_min": state.actual_flow_l_min,
-        "delivery_anomaly": 1.0 if state.delivery_anomaly else 0.0,
-        # Simulation time features
-        "step_index": float(state.step_index),
-        "hour_of_day": float(state.timestamp.hour),
+        # --- Core agronomic state (match T5-02 canonical names exactly) ---
+        "theta_rz":             state.theta_current,
+        "depletion_mm":         l1.depletion_mm,
+        "taw_mm":               l1.taw_mm,
+        "raw_mm":               l1.raw_mm,
+        "kc":                   l1.Kc,
+        "theta_FC":             state.theta_FC,
+        "theta_WP":             state.theta_WP,
+        "root_depth_m":         state.root_zone_depth_m,
+        "et0_mm":               l1.et0_mm_day,
+        "etc_mm":               l1.etc_mm_day,
+        # --- Environmental sensors ---
+        "temp_c":               state.temperature_c,
+        "rh_pct":               state.relative_humidity_pct,
+        "wind_ms":              state.wind_m_s,
+        "rad_mj_m2":            state.radiation_mj_m2_day,
+        "rain_mm":              state.rainfall_mm,
+        # --- Lag/rolling features — default 0.0 (no history buffer yet) ---
+        "sm_lag_1h":            0.0,
+        "sm_lag_3h":            0.0,
+        "sm_lag_6h":            0.0,
+        "sm_lag_12h":           0.0,
+        "sm_lag_24h":           0.0,
+        "sm_delta_6h":          0.0,
+        "sm_delta_24h":         0.0,
+        "sm_mean_3h":           state.theta_current,   # best single-step estimate
+        "sm_mean_6h":           state.theta_current,
+        "sm_mean_24h":          state.theta_current,
+        "sm_std_24h":           0.0,
+        "rain_sum_6h":          0.0,
+        "rain_sum_24h":         state.rainfall_mm,     # current step best estimate
+        "rain_sum_72h":         0.0,
+        "irrigation_sum_6h":    0.0,
+        "irrigation_sum_24h":   0.0,
+        "irrigation_sum_72h":   0.0,
+        "time_since_irrigation_h": 0.0,
+        # --- Forecast aggregates ---
+        "forecast_rain_0_6h":   rain_per_6h,
+        "forecast_rain_6_12h":  rain_per_6h,
+        "forecast_rain_12_24h": rain_per_6h * 2.0,    # last 12h gets remainder
+        "forecast_temp_mean_24h":  state.forecast_temperature_mean_c,
+        "forecast_rh_mean_24h":    state.forecast_humidity_mean_pct,
+        "forecast_wind_mean_24h":  state.forecast_wind_mean_m_s,
+        "forecast_radiation_24h":  state.radiation_mj_m2_day,  # proxy
+        "forecast_et0_24h":        l1.et0_mm_day,               # proxy
+        # --- Time features ---
+        "hour_of_day":          float(state.timestamp.hour),
+        "day_of_year":          float(state.timestamp.timetuple().tm_yday),
+        # --- Physics forecast ---
+        "physics_theta_24h":    ph.theta_phys_24h,
+        # --- Calibration recency (unknown in live sim; use 0) ---
+        "hours_since_calibration": 0.0,
+        # --- Categorical (integer-encoded, same as T5-02) ---
+        "crop_id":              0,   # tomato
+        "growth_stage":         0,   # mid
+        "soil_class":           0,   # loam
     }
 
 
