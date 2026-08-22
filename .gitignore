@@ -72,3 +72,6 @@ Thumbs.db
 # -----------------------------------------------------------------------------
 .python-version
 node_modules/
+
+backend/data/
+data/synthetic/
