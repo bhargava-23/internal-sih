@@ -1,0 +1,126 @@
+{
+  "model_version": "v1.0.20260821T031835Z",
+  "importance_type": "gain",
+  "features": [
+    {
+      "name": "depletion_mm",
+      "score": 0.009319
+    },
+    {
+      "name": "physics_theta_24h",
+      "score": 0.003188
+    },
+    {
+      "name": "theta_rz",
+      "score": 0.002401
+    },
+    {
+      "name": "sm_lag_1h",
+      "score": 0.002118
+    },
+    {
+      "name": "taw_mm",
+      "score": 0.002037
+    },
+    {
+      "name": "rain_sum_24h",
+      "score": 0.000864
+    },
+    {
+      "name": "kc",
+      "score": 0.000445
+    },
+    {
+      "name": "etc_mm",
+      "score": 0.000433
+    },
+    {
+      "name": "sm_lag_24h",
+      "score": 0.000342
+    },
+    {
+      "name": "rain_mm",
+      "score": 0.000284
+    },
+    {
+      "name": "sm_mean_3h",
+      "score": 0.000146
+    },
+    {
+      "name": "sm_mean_6h",
+      "score": 0.000108
+    },
+    {
+      "name": "hours_since_calibration",
+      "score": 6.2e-05
+    },
+    {
+      "name": "rad_mj_m2",
+      "score": 5.9e-05
+    },
+    {
+      "name": "sm_lag_6h",
+      "score": 4.1e-05
+    },
+    {
+      "name": "forecast_rain_6_12h",
+      "score": 3.2e-05
+    },
+    {
+      "name": "forecast_radiation_24h",
+      "score": 3.1e-05
+    },
+    {
+      "name": "forecast_temp_mean_24h",
+      "score": 3e-05
+    },
+    {
+      "name": "time_since_irrigation_h",
+      "score": 3e-05
+    },
+    {
+      "name": "rain_sum_72h",
+      "score": 2.8e-05
+    },
+    {
+      "name": "et0_mm",
+      "score": 2.6e-05
+    },
+    {
+      "name": "rain_sum_6h",
+      "score": 2.5e-05
+    },
+    {
+      "name": "forecast_rh_mean_24h",
+      "score": 2.2e-05
+    },
+    {
+      "name": "raw_mm",
+      "score": 2.1e-05
+    },
+    {
+      "name": "day_of_year",
+      "score": 2.1e-05
+    },
+    {
+      "name": "rh_pct",
+      "score": 2.1e-05
+    },
+    {
+      "name": "temp_c",
+      "score": 1.9e-05
+    },
+    {
+      "name": "sm_lag_3h",
+      "score": 1.5e-05
+    },
+    {
+      "name": "sm_delta_24h",
+      "score": 1.3e-05
+    },
+    {
+      "name": "sm_lag_12h",
+      "score": 1.2e-05
+    }
+  ]
+}

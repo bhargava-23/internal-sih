@@ -102,6 +102,8 @@ export interface ZoneState {
     delivered_volume_this_step_l: number;
     cumulative_delivered_volume_l: number;
     delivery_anomaly: boolean;
+    anomaly_codes?: string[];
+    flow_ratio?: number;
   };
 }
 
@@ -140,6 +142,13 @@ export interface HistoryResponse {
 }
 
 // ──── /api/v1/model/* ──────────────────────────────────────
+export interface ValMetrics {
+  mae: number;
+  rmse: number;
+  r2: number;
+  bias?: number;
+}
+
 export interface ModelStatus {
   status: 'available' | 'unavailable';
   reason?: string;
@@ -149,17 +158,28 @@ export interface ModelStatus {
   feature_names?: string[];
   validation_label?: string;
   artifact_path?: string;
+  val_metrics?: ValMetrics;
+  best_iteration?: number;
+  train_rows?: number;
+  val_rows?: number;
+  data_source_label?: string;
+  validation_claim?: string;
 }
 
 export interface ModelMetrics {
   status: 'ok' | 'unavailable';
   validation_label: string;
+  model_version?: string;
   metrics?: {
     train?: Record<string, number>;
     validation?: Record<string, number>;
     test?: Record<string, number>;
   };
-  model_version?: string;
+  best_iteration?: number;
+  train_rows?: number;
+  val_rows?: number;
+  training_window?: Record<string, string>;
+  validation_claim?: string;
 }
 
 export interface FeatureImportance {

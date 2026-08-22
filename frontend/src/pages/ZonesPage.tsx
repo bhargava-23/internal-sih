@@ -1,5 +1,6 @@
 /**
  * ZonesPage — Zone Overview Dashboard (Screen 02, /zones).
+ * T9-07: Full scenario control panel with start/pause/resume/step/reset + sim time/step display.
  *
  * Shows ZoneList + ZoneStatusCard per the approved UI component structure.
  * Source of truth: docs/08_APP_FLOW.docx §Screen 2, docs/09_UIUX_BRIEF.docx §02.
@@ -7,10 +8,11 @@
  * Rules:
  *   - Never show green "Normal" when data is stale.
  *   - Freshness always explicit.
- *   - SimulationControl allows starting/selecting a scenario.
+ *   - SimulationControl operates the real backend simulation state.
+ *   - All scenario seeds are fixed for reproducibility.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   fetchScenarios,
@@ -36,34 +38,217 @@ function deriveZoneStatus(data: DashboardSummary | null) {
   return 'normal' as const;
 }
 
+/* ── Simulation Control Panel (T9-07) ───────────────────── */
+function SimControlPanel({
+  onRefresh,
+}: {
+  onRefresh: () => void;
+}) {
+  const { data: simStatus } = useApi(fetchSimulationStatus, 1000);
+  const { data: scenariosData } = useApi(fetchScenarios, 0);
+
+  const [busy, setBusy] = useState(false);
+  const [lastAction, setLastAction] = useState<string | null>(null);
+
+  const run = useCallback(async (fn: () => Promise<unknown>, label: string) => {
+    setBusy(true);
+    setLastAction(label);
+    try {
+      await fn();
+      onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }, [onRefresh]);
+
+  const isIdle    = simStatus?.status === 'idle';
+  const isRunning = simStatus?.status === 'running';
+  const isPaused  = simStatus?.status === 'paused';
+  const isActive  = isRunning || isPaused;
+
+  const simTimeDisplay = simStatus?.sim_time
+    ? simStatus.sim_time.replace('T', ' ').slice(0, 16)
+    : '—';
+
+  return (
+    <Panel title="Scenario Controls">
+      {/* ── Status strip ── */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 16,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          background: 'var(--soft-surface)',
+          border: '1px solid var(--rule)',
+          borderRadius: 'var(--radius)',
+          padding: '8px 14px',
+          marginBottom: 16,
+          fontSize: 12,
+        }}
+      >
+        <div>
+          <div className="text-micro text-muted">STATUS</div>
+          <div className="text-mono" style={{ fontWeight: 600 }}>
+            {simStatus?.status?.toUpperCase() ?? 'LOADING'}
+          </div>
+        </div>
+
+        {simStatus?.scenario && (
+          <>
+            <div style={{ width: 1, height: 28, background: 'var(--rule)' }} />
+            <div>
+              <div className="text-micro text-muted">SCENARIO</div>
+              <div className="text-mono">{simStatus.scenario}</div>
+            </div>
+          </>
+        )}
+
+        <div style={{ width: 1, height: 28, background: 'var(--rule)' }} />
+        <div>
+          <div className="text-micro text-muted">SIM TIME</div>
+          <div className="text-mono">{simTimeDisplay}</div>
+        </div>
+
+        <div style={{ width: 1, height: 28, background: 'var(--rule)' }} />
+        <div>
+          <div className="text-micro text-muted">STEP</div>
+          <div className="text-mono">{simStatus?.step_count ?? '—'}</div>
+        </div>
+
+        {lastAction && busy && (
+          <div style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--ink-muted)' }}>
+            ↻ {lastAction}…
+          </div>
+        )}
+      </div>
+
+      {/* ── Running controls ── */}
+      {isActive && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 8,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            marginBottom: 16,
+          }}
+        >
+          {isRunning && (
+            <>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => { void run(() => stepSimulation(1), 'Step +1h'); }}
+                disabled={busy}
+                type="button"
+                id="ctrl-step-1h"
+              >
+                Step +1h
+              </button>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => { void run(() => stepSimulation(24), 'Step +24h'); }}
+                disabled={busy}
+                type="button"
+                id="ctrl-step-24h"
+              >
+                Step +24h
+              </button>
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => { void run(pauseSimulation, 'Pause'); }}
+                disabled={busy}
+                type="button"
+                id="ctrl-pause"
+              >
+                Pause
+              </button>
+            </>
+          )}
+          {isPaused && (
+            <>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => { void run(resumeSimulation, 'Resume'); }}
+                disabled={busy}
+                type="button"
+                id="ctrl-resume"
+              >
+                Resume
+              </button>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => { void run(() => stepSimulation(1), 'Step +1h'); }}
+                disabled={busy}
+                type="button"
+                id="ctrl-step-paused-1h"
+              >
+                Step +1h
+              </button>
+            </>
+          )}
+          <button
+            className="btn btn-danger btn-sm"
+            onClick={() => { void run(resetSimulation, 'Reset'); }}
+            disabled={busy}
+            type="button"
+            id="ctrl-reset"
+            style={{ marginLeft: 'auto' }}
+          >
+            Reset
+          </button>
+        </div>
+      )}
+
+      {/* ── Idle: scenario picker ── */}
+      {isIdle && (
+        <div className="flex-col gap-3">
+          <p className="text-sm text-muted">
+            Select a scenario to begin the simulation. All sensor values are simulated and clearly labelled.
+          </p>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+              gap: 8,
+            }}
+          >
+            {(scenariosData?.scenarios ?? []).map(scn => (
+              <button
+                key={scn.id}
+                className="btn btn-secondary"
+                style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '10px 14px' }}
+                onClick={() => { void run(() => startSimulation(scn.id, scn.seed), `Start ${scn.id}`); }}
+                disabled={busy}
+                type="button"
+                id={`scenario-btn-${scn.id}`}
+              >
+                <div className="flex-row gap-2" style={{ width: '100%', justifyContent: 'space-between' }}>
+                  <span className="text-micro text-muted">{scn.id}</span>
+                  <span className="text-micro text-muted">seed {scn.seed}</span>
+                </div>
+                <span style={{ fontWeight: 600, fontSize: 13 }}>{scn.title}</span>
+                <span className="text-micro text-muted">{scn.description}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Simulation-driven disclaimer ── */}
+      <p className="text-micro text-muted" style={{ marginTop: 12, borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
+        V1 Prototype — simulation-driven. All field values are simulated with deterministic seeds.
+        Scenarios are reproducible with the same seed. Not field validated.
+      </p>
+    </Panel>
+  );
+}
+
+/* ── ZonesPage ───────────────────────────────────────────── */
 export function ZonesPage() {
   const { data: summary, loading, error, refresh } = useApi(fetchSummary, 3000);
-  const { data: simStatus } = useApi(fetchSimulationStatus, 3000);
-  const { data: scenariosData } = useApi(fetchScenarios, 0);
+  const { data: simStatus } = useApi(fetchSimulationStatus, 1000);
   const navigate = useNavigate();
-
-  const handleStart = useCallback(async (scenarioId: string) => {
-    await startSimulation(scenarioId);
-    refresh();
-  }, [refresh]);
-
-  const handleStep = useCallback(async () => {
-    await stepSimulation(1);
-    refresh();
-  }, [refresh]);
-
-  const handleStep24 = useCallback(async () => {
-    await stepSimulation(24);
-    refresh();
-  }, [refresh]);
-
-  const handleReset = useCallback(async () => {
-    await resetSimulation();
-    refresh();
-  }, [refresh]);
-
-  const isRunning = simStatus?.status === 'running';
-  const isPaused = simStatus?.status === 'paused';
 
   const zoneStatus = deriveZoneStatus(summary);
   const statusLabel: Record<string, string> = {
@@ -78,38 +263,11 @@ export function ZonesPage() {
   return (
     <div className="flex-col gap-6">
       {/* Page header */}
-      <div className="flex-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <h1 className="text-heading">Zone Overview</h1>
-          <p className="text-sm text-muted" style={{ marginTop: 4 }}>
-            Simulation-driven prototype — all values are simulated
-          </p>
-        </div>
-        <div className="flex-row gap-2">
-          {isRunning && (
-            <>
-              <button className="btn btn-secondary btn-sm" onClick={handleStep} type="button">
-                Step +1h
-              </button>
-              <button className="btn btn-secondary btn-sm" onClick={handleStep24} type="button">
-                Step +24h
-              </button>
-              <button className="btn btn-ghost btn-sm" onClick={() => { void pauseSimulation().then(refresh); }} type="button">
-                Pause
-              </button>
-            </>
-          )}
-          {isPaused && (
-            <button className="btn btn-secondary btn-sm" onClick={() => { void resumeSimulation().then(refresh); }} type="button">
-              Resume
-            </button>
-          )}
-          {(isRunning || isPaused) && (
-            <button className="btn btn-danger btn-sm" onClick={handleReset} type="button">
-              Reset
-            </button>
-          )}
-        </div>
+      <div>
+        <h1 className="text-heading">Zone Overview</h1>
+        <p className="text-sm text-muted" style={{ marginTop: 4 }}>
+          Simulation-driven prototype — all values are simulated
+        </p>
       </div>
 
       {/* Errors */}
@@ -120,61 +278,8 @@ export function ZonesPage() {
         />
       )}
 
-      {/* Simulation control — scenario picker when idle */}
-      {simStatus?.status === 'idle' && (
-        <Panel title="Start Demo Scenario">
-          <div className="flex-col gap-3">
-            <p className="text-sm text-muted">
-              Select a scenario to begin the simulation. All sensor values are simulated.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8 }}>
-              {(scenariosData?.scenarios ?? []).map(scn => (
-                <button
-                  key={scn.id}
-                  className="btn btn-secondary"
-                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '10px 14px' }}
-                  onClick={() => { void handleStart(scn.id); }}
-                  type="button"
-                >
-                  <div className="flex-row gap-2" style={{ width: '100%' }}>
-                    <span className="text-micro text-muted">{scn.id}</span>
-                  </div>
-                  <span style={{ fontWeight: 600, fontSize: 13 }}>{scn.title}</span>
-                  <span className="text-micro text-muted">{scn.description}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </Panel>
-      )}
-
-      {/* Simulation run status strip */}
-      {simStatus && simStatus.status !== 'idle' && (
-        <div
-          className="flex-row gap-4"
-          style={{
-            background: 'var(--soft-surface)',
-            border: '1px solid var(--rule)',
-            borderRadius: 'var(--radius)',
-            padding: '8px 14px',
-            fontSize: 12,
-          }}
-        >
-          <span className="text-micro text-muted">SCENARIO</span>
-          <strong>{simStatus.scenario ?? '—'}</strong>
-          <span className="rule-v" style={{ height: 16, margin: 0 }} />
-          <span className="text-micro text-muted">SIM TIME</span>
-          <span className="text-mono">{simStatus.sim_time ?? '—'}</span>
-          <span className="rule-v" style={{ height: 16, margin: 0 }} />
-          <span className="text-micro text-muted">STEPS</span>
-          <span className="text-mono">{simStatus.step_count}</span>
-          <span className="rule-v" style={{ height: 16, margin: 0 }} />
-          <StatusChip
-            state={isRunning ? 'irrigating' : isPaused ? 'warning' : 'stale'}
-            label={simStatus.status.toUpperCase()}
-          />
-        </div>
-      )}
+      {/* ── T9-07: Scenario controls ── */}
+      <SimControlPanel onRefresh={refresh} />
 
       {/* Zone card */}
       {loading && !summary && (
@@ -197,7 +302,14 @@ export function ZonesPage() {
               <span className="text-subhead">{summary.data.zone_id}</span>
               <StatusChip state={zoneStatus} label={statusLabel[zoneStatus] ?? zoneStatus} />
             </div>
-            <span className="text-micro text-muted">Tap to open →</span>
+            <div className="flex-row gap-3">
+              {simStatus?.sim_time && (
+                <span className="text-micro text-muted font-mono">
+                  {simStatus.sim_time.replace('T', ' ').slice(0, 16)}
+                </span>
+              )}
+              <span className="text-micro text-muted">Tap to open →</span>
+            </div>
           </div>
 
           {/* KPI metric grid */}

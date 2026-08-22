@@ -7,7 +7,8 @@ Model and prediction API routes — T8-04.
   GET /api/v1/model/prediction   — Latest 24h prediction
 
 RULES:
-  - Read T6 artifacts from disk; never fabricate metrics.
+  - Read T6 artifacts from models/ (canonical repo-root location).
+  - Never fabricate metrics.
   - Metrics are labeled "Simulation Validation" per AGENTS.md §22.
   - Response includes model version and artifact path.
   - Missing artifact returns 200 with status "unavailable", not 500.
@@ -31,12 +32,16 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/model", tags=["model"])
 
-# Paths to T6 artifacts (relative to backend/data/)
-_ARTIFACTS_DIR = Path(__file__).parent.parent.parent.parent / "data"
-_METRICS_FILE = _ARTIFACTS_DIR / "xgb_metrics.json"
-_FEATURES_FILE = _ARTIFACTS_DIR / "feature_importance.json"
-_MODEL_FILE = _ARTIFACTS_DIR / "xgb_residual_model.pkl"
-_METADATA_FILE = _ARTIFACTS_DIR / "model_metadata.json"
+# ---------------------------------------------------------------------------
+# T6 artifact paths — canonical location is <repo_root>/models/
+# The model.py file lives at backend/app/api/routes/model.py
+# → 4 parents up = repo root
+# ---------------------------------------------------------------------------
+_REPO_ROOT = Path(__file__).parent.parent.parent.parent.parent  # repo root
+_MODELS_DIR = _REPO_ROOT / "models"
+_METADATA_FILE = _MODELS_DIR / "latest_metadata.json"
+_MODEL_PTR = _MODELS_DIR / "latest_model.txt"
+_FEATURES_FILE = _MODELS_DIR / "feature_importance.json"
 
 
 def _load_json(path: Path) -> Optional[dict]:
@@ -47,58 +52,92 @@ def _load_json(path: Path) -> Optional[dict]:
         return None
 
 
+def _model_filename() -> str | None:
+    """Read the canonical model filename from the pointer file."""
+    if not _MODEL_PTR.exists():
+        return None
+    return _MODEL_PTR.read_text(encoding="utf-8").strip()
+
+
 @router.get("/status", summary="XGBoost model status")
 def get_model_status() -> dict[str, Any]:
     """
     Return model availability and version.
 
-    Reads model_metadata.json produced during T6 training.
+    Reads latest_metadata.json from models/ (produced by ml/train.py — T6).
     Returns status='unavailable' if the artifact is missing.
     """
     meta = _load_json(_METADATA_FILE)
-    if meta is None:
+    model_file = _model_filename()
+
+    if meta is None or model_file is None:
         return {
             "status": "unavailable",
-            "reason": "Model artifact not found. Run the training pipeline (ml/train.py).",
+            "reason": "Model artifact not found. Run: py -3.13 -m uv run --project backend python ml/train.py",
             "model_version": None,
+        }
+
+    model_path = _MODELS_DIR / model_file
+    if not model_path.exists():
+        return {
+            "status": "unavailable",
+            "reason": f"Model file '{model_file}' listed in latest_model.txt but not found.",
+            "model_version": meta.get("model_version"),
         }
 
     return {
         "status": "available",
         "model_version": meta.get("model_version"),
         "trained_at": meta.get("trained_at"),
-        "n_features": meta.get("n_features"),
-        "feature_names": meta.get("feature_names"),
+        "n_features": meta.get("feature_count"),
+        "feature_names": meta.get("feature_columns"),
         "validation_label": "Simulation Validation",  # AGENTS.md §22
-        "artifact_path": str(_MODEL_FILE.relative_to(_ARTIFACTS_DIR.parent)),
+        "artifact_path": str(model_path.relative_to(_REPO_ROOT)),
+        "val_metrics": meta.get("val_metrics"),
+        "best_iteration": meta.get("best_iteration"),
+        "train_rows": meta.get("train_rows"),
+        "val_rows": meta.get("val_rows"),
+        "data_source_label": meta.get("data_source_label"),
+        "validation_claim": meta.get("validation_claim"),
     }
 
 
 @router.get("/metrics", summary="Model training and evaluation metrics")
 def get_metrics() -> dict[str, Any]:
     """
-    Return training, validation, and test metrics from T6.
+    Return validation metrics from T6.
 
     All metrics are labeled 'Simulation Validation'.
     Never presents simulation accuracy as field-validated accuracy.
     """
-    metrics = _load_json(_METRICS_FILE)
-    if metrics is None:
+    meta = _load_json(_METADATA_FILE)
+    if meta is None:
         return {
             "status": "unavailable",
             "validation_label": "Simulation Validation",
             "metrics": None,
         }
 
+    val = meta.get("val_metrics", {})
     return {
         "status": "ok",
-        "validation_label": "Simulation Validation",  # AGENTS.md §22 — never claim field accuracy
+        "validation_label": "Simulation Validation",  # AGENTS.md §22
+        "model_version": meta.get("model_version"),
         "metrics": {
-            "train": metrics.get("train"),
-            "validation": metrics.get("validation"),
-            "test": metrics.get("test"),
+            # T6 only produces val_metrics from the chronological split.
+            # Train/test splits are not separately stored in metadata.
+            "validation": {
+                "mae": val.get("mae"),
+                "rmse": val.get("rmse"),
+                "r2": val.get("r2"),
+                "bias": val.get("bias"),
+            },
         },
-        "model_version": metrics.get("model_version"),
+        "best_iteration": meta.get("best_iteration"),
+        "train_rows": meta.get("train_rows"),
+        "val_rows": meta.get("val_rows"),
+        "training_window": meta.get("training_window"),
+        "validation_claim": meta.get("validation_claim"),
     }
 
 
@@ -128,6 +167,7 @@ def get_latest_prediction() -> dict[str, Any]:
     Reads from simulation engine's last prediction, not from the database.
     """
     from app.services.simulation_service import simulation_service
+
     pred = simulation_service.last_prediction
     if pred is None:
         return {
@@ -143,7 +183,7 @@ def get_latest_prediction() -> dict[str, Any]:
             "residual_correction": round(pred.get("residual_correction", 0.0), 5),
             "final_theta_24h": round(pred.get("final_theta_24h", 0.0), 4),
             "model_version": pred.get("model_version"),
-            "quality": pred.get("quality", "ok"),
+            "quality": pred.get("quality", "degraded"),
         },
         "validation_label": "Simulation Validation",
     }

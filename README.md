@@ -1,154 +1,146 @@
-# AquaSence AI
+# AquaSence AI — Quick Start
 
-**Team:** Team Rocket | **Programme:** Smart India Hackathon 2026 | **Problem ID:** SIH260220
+**Team Rocket · SIH 2026 · Problem Statement SIH260220**
 
----
-
-## Purpose
-
-AquaSence AI automatically regulates irrigation valves based on soil-moisture availability in the crop root zone, using artificial intelligence, in piped and micro-irrigation networks.
-
-The system combines a deterministic FAO-56 agronomic engine (Layer 1) with an XGBoost residual forecasting model (Layer 2) to produce 24-hour moisture forecasts and irrigation decisions. A rule-based decision engine — not the ML model — holds authority over valve actuation.
-
-## V1 Prototype — Simulation-Driven
-
-> **This is a simulation-driven V1 prototype.**
->
-> Physical field sensors, pumps, valves, flow meters, and pressure sensors are represented by realistic simulated inputs and simulated field responses. The downstream computational pipeline (agronomic engine → physics forecast → XGBoost residual → decision → actuation → feedback logging) is real.
->
-> Simulated observations are clearly labelled `source: simulation_v1`. No simulated metric is presented as real-field accuracy.
+V1 simulation-driven prototype. All field values are simulated. Not field-validated.
 
 ---
 
-## Local Setup
+## Prerequisites
 
-### Prerequisites
+- Python 3.13 (via `py -3.13`)
+- `uv` (installed automatically via `py -3.13 -m uv`)
+- Node.js ≥ 18 with npm
 
-| Tool | Version |
-|------|---------|
-| Python | 3.11+ (3.13 recommended) |
-| Node.js | 18+ (22 recommended) |
-| npm | 9+ |
-| uv | 0.12+ (Python package manager) |
+---
 
-### 1 — Clone and configure
+## Start the Backend
 
-```bash
-git clone <repo-url>
-cd AquaSence-AI
-cp .env.example .env
-# Edit .env if needed (all defaults work for local development)
-```
-
-### 2 — Backend
-
-```bash
+```cmd
 cd backend
-py -3.13 -m uv sync --dev    # install dependencies + generate uv.lock
-py -3.13 -m uv run pytest    # run test suite
-py -3.13 -m uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+py -3.13 -m uv run uvicorn app.main:app --reload
 ```
 
-The API is available at `http://127.0.0.1:8000`.  
-OpenAPI docs: `http://127.0.0.1:8000/docs`
+Backend starts at **http://localhost:8000**
 
-### 3 — Frontend
+- API docs: http://localhost:8000/docs
+- Health: http://localhost:8000/api/v1/health
+- Scenarios: http://localhost:8000/api/v1/simulation/scenarios
 
-```bash
+> **Model artifact** is automatically discovered from `models/latest_model.txt`.
+> No manual model path configuration needed.
+
+> **Database** auto-bootstraps at `backend/aquasence.db` on first run.
+
+---
+
+## Start the Frontend
+
+In a second terminal:
+
+```cmd
 cd frontend
-npm install
-npm run dev      # development server on http://localhost:5173
-npm run build    # production build
+npm install   # first time only
+npm run dev
 ```
+
+Frontend starts at **http://localhost:5173**
+
+- Vite proxies all `/api/v1/*` and `/ws` requests to the backend.
+- WebSocket reconnects automatically.
 
 ---
 
-## Repository Structure
+## Run the Demo (Judge Flow)
 
-```
-AquaSence-AI/
-│
-├── AGENTS.md                    # AI agent operating contract
-├── .env.example                 # Environment variable template
-│
-├── docs/                        # Specification documents (read-only)
-│   ├── 01_MASTER_PRD.docx
-│   ├── 02_SIMULATION_PROTOTYPE_SPEC.docx
-│   ├── 03_TRD.docx
-│   ├── 04_BACKEND_SCHEMA.docx
-│   ├── 05_LAYER1_SPEC.docx
-│   ├── 06_LAYER2_SPEC.docx
-│   ├── 07_FEEDBACK_SPEC.docx
-│   ├── 08_APP_FLOW.docx
-│   ├── 09_UIUX_BRIEF.docx
-│   ├── 10_IMPLEMENTATION_PLAN.docx
-│   └── reference/               # Reference material (non-authoritative)
-│
-├── backend/                     # FastAPI + Python backend
-│   ├── pyproject.toml
-│   ├── app/
-│   │   ├── main.py              # FastAPI app entry point
-│   │   ├── config.py            # Environment configuration
-│   │   ├── domain/
-│   │   │   ├── layer1/          # FAO-56 agronomic engine (T1-xx)
-│   │   │   ├── layer2/          # XGBoost residual model (T6-xx)
-│   │   │   ├── decision/        # Irrigation decision engine (T7-01)
-│   │   │   ├── simulation/      # Deterministic scenario engine (T2-xx)
-│   │   │   └── feedback/        # Prediction logging (T7-03)
-│   │   ├── adapters/            # Open-Meteo, simulation sensors (T3-xx)
-│   │   ├── api/                 # FastAPI routers (T8-xx)
-│   │   └── db/                  # SQLAlchemy session + models (T8-01)
-│   └── tests/
-│
-├── frontend/                    # React + TypeScript + Vite dashboard
-│
-├── simulation/                  # Standalone simulation utilities
-├── agronomy/                    # Agronomic reference data
-├── ml/                          # ML experiment scripts
-├── data/                        # Generated data, models, metrics
-├── scripts/                     # CLI utilities
-└── tests/
-    └── fixtures/                # Shared test fixtures (read-only)
-        ├── layer1_golden_test_cases.json
-        ├── scenario_fixtures.json
-        └── README.md
-```
+1. Open http://localhost:5173
+2. Navigate to **Zone Overview** (auto-redirect)
+3. In **Scenario Controls**, select a scenario:
+   - **SCN-001 Healthy Zone** — baseline, no irrigation expected
+   - **SCN-002 Drying Zone** — valve opens, irrigation triggered
+   - **SCN-003 Rain Incoming** — deferred irrigation (forecast rain)
+   - **SCN-004 High ET** — high ET₀/ETc, demand increases
+   - **SCN-005 Delivery Anomaly** — flow below threshold, alert shown
+4. Click **Step +1h** to advance one simulation hour
+5. Observe: root-zone moisture, ET₀/ETc, 24h prediction, irrigation decision, valve state
+6. Navigate to the zone card → **View 24h forecast** to see physics vs XGBoost correction
+7. Navigate to **Engineering** to see model metrics (Simulation Validation label)
+8. Click **Reset** and select a different scenario
 
 ---
 
-## Decision Pipeline
+## End-to-End Validation
 
+```cmd
+py -3.13 -m uv run --project backend python scripts/e2e_validate.py
 ```
-Simulated Inputs (soil moisture / weather / rainfall)
-        ↓
-Layer 1 — FAO-56 Agronomic Engine (ET₀, ETc, TAW, RAW, depletion)
-        ↓
-Physics-Forward 24h Forecast
-        ↓
-Layer 2 — XGBoost Residual Model (corrects physics baseline)
-        ↓
-Decision Engine (irrigation trigger + water volume)
-        ↓
-Simulated Valve / Actuator
-        ↓
-Simulated Field Response (moisture, flow, pressure update)
-        ↓
-Feedback Log → Offline Retraining
-```
+
+Expected: ALL 5 SCENARIOS PASSED (reproducible with fixed seeds)
 
 ---
 
-## Specification Documents
+## Full Backend Test Suite
 
-| Document | Controls |
-|----------|---------|
-| `01_MASTER_PRD` | Product scope, objectives, SIH requirements |
-| `02_SIMULATION_PROTOTYPE_SPEC` | V1 prototype behaviour, demo scenarios |
-| `03_TRD` | Technology stack, runtime architecture |
-| `04_BACKEND_SCHEMA` | Database schema, API contracts, WebSocket events |
-| `05_LAYER1_SPEC` | FAO-56 equations, agronomic parameters |
-| `06_LAYER2_SPEC` | XGBoost residual model, feature contract, leakage rules |
-| `07_FEEDBACK_SPEC` | Sensor QC, prediction/outcome logging, offline retraining |
-| `08_APP_FLOW` | Screens, navigation, user workflows |
-| `09_UIUX_BRIEF` | Visual design, typography, colour palette |
-| `10_IMPLEMENTATION_PLAN` | Task sequence, acceptance criteria |
+```cmd
+py -3.13 -m uv run --project backend python -m pytest backend/tests/ -q --tb=short
+```
+
+Expected: 946 passed
+
+---
+
+## Model Artifact
+
+| File | Description |
+|------|-------------|
+| `models/latest_model.txt` | Pointer to current model filename |
+| `models/latest_metadata.json` | Version, feature list, val metrics |
+| `models/xgb_residual_v1.0.*.ubj` | XGBoost Booster binary |
+| `models/feature_importance.json` | Feature importance scores |
+
+Model version: **v1.0.20260821T031835Z**  
+Val MAE: 0.001750 · RMSE: 0.002241 · R²: 0.927  
+Label: **Simulation Validation** — synthetic data only
+
+> **Retrain** (not required for demo):
+> ```cmd
+> py -3.13 -m uv run --project backend python ml/train.py
+> ```
+
+---
+
+## Architecture
+
+```
+Simulated Inputs
+      ↓
+Layer 1 Agronomic Engine  (deterministic, FAO-compatible)
+      ↓
+Physics Forward Forecast  (+24h root-zone moisture)
+      ↓
+XGBoost Residual Model    (corrects physics systematic error)
+      ↓
+Decision Engine           (sole authority for irrigation trigger)
+      ↓
+Simulated Valve           (actuator with flow/pressure verification)
+      ↓
+Feedback Logging
+```
+
+**Rules (AGENTS.md):**
+- XGBoost never directly controls the valve.
+- Decision engine is the sole irrigation authority.
+- No agronomic equations computed in the browser.
+- All simulation metrics labeled "Simulation Validation".
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| Frontend shows "Backend unavailable" | Start the FastAPI backend first |
+| Model shows "unavailable" | Check `models/latest_model.txt` exists |
+| WebSocket "—" (disconnected) | Reload page; backend must be running |
+| Scenarios show empty list | Backend not running or route not registered |
+| Reset doesn't clear data | Click Reset, then refresh the page |
