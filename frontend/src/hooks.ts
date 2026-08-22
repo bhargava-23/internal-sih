@@ -1,7 +1,14 @@
 /**
  * useApi — generic polling hook.
+ *
  * Polls a backend endpoint every `intervalMs` and returns {data, loading, error, refresh}.
  * Never recomputes agronomic values — just fetches and stores backend output.
+ *
+ * CRITICAL FIX: The fetcher reference is captured once at mount and never changes
+ * inside the hook (uses a ref). This prevents infinite re-render loops when pages
+ * pass inline arrow functions like `() => fetchZoneState(zoneId)`.
+ *
+ * The interval is stable across renders. Only `refresh()` triggers an immediate poll.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,30 +24,36 @@ export function useApi<T>(
   intervalMs = 3000,
 ): ApiState<T> & { refresh: () => void } {
   const [state, setState] = useState<ApiState<T>>({ data: null, loading: true, error: null });
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Store fetcher in a ref so the polling interval always calls the latest version
+  // without triggering useEffect re-runs when the function reference changes.
+  const fetcherRef = useRef(fetcher);
+  fetcherRef.current = fetcher;
+
   const mountedRef = useRef(true);
 
   const load = useCallback(async () => {
     try {
-      const data = await fetcher();
+      const data = await fetcherRef.current();
       if (mountedRef.current) setState({ data, loading: false, error: null });
     } catch (e) {
       if (mountedRef.current)
         setState(s => ({ ...s, loading: false, error: (e as Error).message }));
     }
-  }, [fetcher]);
+  }, []); // stable — no dependencies; fetcher accessed via ref
 
   useEffect(() => {
     mountedRef.current = true;
     void load();
+    let timer: ReturnType<typeof setInterval> | null = null;
     if (intervalMs > 0) {
-      timerRef.current = setInterval(() => { void load(); }, intervalMs);
+      timer = setInterval(() => { void load(); }, intervalMs);
     }
     return () => {
       mountedRef.current = false;
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timer) clearInterval(timer);
     };
-  }, [load, intervalMs]);
+  }, [load, intervalMs]); // intervalMs change restarts; load is stable
 
   return { ...state, refresh: load };
 }

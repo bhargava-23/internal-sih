@@ -44,7 +44,7 @@ function SimControlPanel({
 }: {
   onRefresh: () => void;
 }) {
-  const { data: simStatus } = useApi(fetchSimulationStatus, 1000);
+  const { data: simStatus, refresh: refreshStatus } = useApi(fetchSimulationStatus, 1000);
   const { data: scenariosData } = useApi(fetchScenarios, 0);
 
   const [busy, setBusy] = useState(false);
@@ -55,11 +55,14 @@ function SimControlPanel({
     setLastAction(label);
     try {
       await fn();
+      // Immediately refresh both sim status (step count / sim time) AND parent summary.
+      // Without this, step_count stays stale until the next 1s auto-poll fires.
+      refreshStatus();
       onRefresh();
     } finally {
       setBusy(false);
     }
-  }, [onRefresh]);
+  }, [onRefresh, refreshStatus]);
 
   const isIdle    = simStatus?.status === 'idle';
   const isRunning = simStatus?.status === 'running';
