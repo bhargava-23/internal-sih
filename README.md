@@ -1,6 +1,5 @@
 # AquaSence AI — Quick Start
 
-**Team Rocket · SIH 2026 · Problem Statement SIH260220**
 
 V1 simulation-driven prototype. All field values are simulated. Not field-validated.
 
